@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ডাকপিয়নের সাঁকো</title>
+<meta name="claude:search" content="পুরনো দিনের আবহের এক আঙুলের আর্কেড গেম। চেপে ধরে বাঁশের সাঁকো লম্বা করুন, ছেড়ে দিয়ে ডাকপিয়নকে নদী পার করান। A retro sepia bridge-building timing game in Bengali.">
+<link href="https://fonts.googleapis.com/css2?family=Galada&family=Hind+Siliguri:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:#2b1d12;display:flex;justify-content:center;font-family:'Hind Siliguri',sans-serif;overscroll-behavior:none}
+#w{position:relative;width:100%;max-width:480px;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+button{font:700 17px 'Hind Siliguri',sans-serif;border:2px solid #3b2818;background:#efdcae;color:#3b2818;padding:10px 22px;border-radius:4px;box-shadow:3px 3px 0 #3b2818;cursor:pointer}
+#snd{position:absolute;right:12px;top:12px;padding:5px 12px;font-size:14px}
+#p{position:absolute;left:8%;right:8%;top:20%;background:#efdcae;color:#3b2818;border:3px double #3b2818;outline:6px solid #efdcae;text-align:center;padding:18px}
+#p h1{font:40px/1.3 Galada,cursive;margin:0;color:#8c2f1b}
+#p p{margin:8px 0 16px;line-height:1.7}
+#p button{margin:5px}
+#p button[data-l]{padding:9px 14px}
+#p button.on{background:#8c2f1b;color:#f6e7c1}
+#sc{display:flex;gap:10px;margin:8px 0}
+#sc div{flex:1;border:2px solid #3b2818;background:#fff3d2;padding:4px;font-weight:700}
+#sc b{display:block;font-size:30px;line-height:1.4;color:#8c2f1b}
+#p{max-height:75%;overflow:auto;top:10%!important}
+#p #x{position:absolute;right:2px;top:2px;margin:0;padding:0 11px;font-size:24px}
+#re{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);white-space:nowrap}
+button{border-radius:10px;background:linear-gradient(#fbeec6,#e2c98d);box-shadow:0 4px 0 #3b2818,0 8px 18px #0006}
+button:active{translate:0 3px;box-shadow:0 1px 0 #3b2818}
+#p{border-radius:14px;box-shadow:0 16px 50px #000a}
+#nm{width:100%;box-sizing:border-box;margin-top:8px;padding:9px;text-align:center;font:700 17px 'Hind Siliguri',sans-serif;border:2px solid #3b2818;border-radius:10px;background:#fff8e4;color:#3b2818;user-select:text;-webkit-user-select:text}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="w">
+<canvas id="c"></canvas>
+<button id="snd">🔊 শব্দ</button>
+<button id="re" hidden>↻ আবার খেলুন</button>
+<div id="p">
+<button id="x" aria-label="বন্ধ">×</button>
+<h1 id="t">ডাকপিয়নের সাঁকো</h1>
+<input id="nm" maxlength="14" placeholder="আপনার নাম লিখুন" aria-label="আপনার নাম">
+<div id="sc"><div>পয়েন্ট<b id="s1">০</b></div><div>সেরা<b id="s2">০</b></div></div>
+<p id="m">চেপে ধরলে বাঁশ লম্বা হবে, ছাড়লে সাঁকো পড়বে।<br>দেরি করলে নেকড়ে ধরবে, পড়লে মাঝি বা মাছ!<br>লাল দাগে ফেলতে পারলে বাড়তি পয়েন্ট।<br>টানা ৩ বার পারলে এক কাপ চা, মানে একটা বাড়তি জীবন।</p>
+<div><button data-l="0">সহজ</button><button data-l="1">মাঝারি</button><button data-l="2">কঠিন</button></div>
+<button id="share" hidden>বন্ধুদের চ্যালেঞ্জ দিন</button>
+</div>
+</div>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d');
+const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+let W,H,G,best=0,muted=false,ac,lv=0,clock=0;
+// z: ক্যামেরার দূরত্ব, g: ফাঁক, w: থাম, v: বাঁশ বাড়ার গতি
+const L=[{n:'সহজ',z:.9,g:[25,100],w:[35,90],v:190},{n:'মাঝারি',z:.78,g:[30,150],w:[22,85],v:240},{n:'কঠিন',z:.66,g:[45,230],w:[16,70],v:300}];
+function loadBest(){try{best=+localStorage.getItem('dps-best-'+lv)||0}catch(e){best=0}}
+loadBest();$('s2').textContent=bn(best);
+function size(){const d=devicePixelRatio||1;W=360;H=c.clientHeight/c.clientWidth*W;c.width=c.clientWidth*d;c.height=c.clientHeight*d;x.setTransform(c.width/W,0,0,c.width/W,0,0)}
+addEventListener('resize',size);size();
+let out;
+function audio(){if(!ac){try{navigator.audioSession.type='playback'}catch(e){}ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=3;out.connect(ac.createDynamicsCompressor()).connect(ac.destination)}ac.resume()}
+function tone(f,t=.1,type='triangle',delay=0,v=.12){if(muted||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+delay;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+t);o.connect(g).connect(out);o.start(s);o.stop(s+t)}
+// ভূতুড়ে সুর আর শব্দ
+function noise(d,f,v,delay=0,type='bandpass'){if(muted||!ac)return;const n=ac.sampleRate*d|0,b=ac.createBuffer(1,n,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);
+const o=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();o.buffer=b;q.type=type;q.frequency.value=f;g.gain.value=v;o.connect(q).connect(g).connect(out);o.start(ac.currentTime+delay)}
+function growl(v){if(muted||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),l=ac.createOscillator(),lg=ac.createGain(),q=ac.createBiquadFilter(),g=ac.createGain();
+o.type='sawtooth';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(58,t+1);l.type='square';l.frequency.value=27;lg.gain.value=30;l.connect(lg).connect(o.frequency);q.type='lowpass';q.frequency.setValueAtTime(300,t);q.frequency.linearRampToValueAtTime(900,t+.35);q.frequency.linearRampToValueAtTime(250,t+1);
+g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(v*2,t+.2);g.gain.exponentialRampToValueAtTime(.001,t+1.05);o.connect(q).connect(g).connect(out);o.start(t);l.start(t);o.stop(t+1.1);l.stop(t+1.1);noise(.9,450,v*1.5)}
+function howl(){if(muted||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(260,t);o.frequency.linearRampToValueAtTime(540,t+.7);o.frequency.linearRampToValueAtTime(300,t+2);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.07,t+.5);g.gain.linearRampToValueAtTime(.001,t+2);o.connect(g).connect(out);o.start(t);o.stop(t+2)}
+const splash=()=>{noise(.7,900,.6,0,'lowpass');noise(.4,2500,.2,.08)};
+const chomp=d=>{noise(.09,1400,.6,d);noise(.14,250,.7,d+.05,'lowpass')};
+let beat=0,music;
+function playMusic(){if(music)return;music=setInterval(()=>{if(document.hidden)return;const i=beat++;noise(.8,380,.07,0,'lowpass');if(i%3===0)for(let k=0;k<5;k++)tone(4300,.025,'sine',k*.05,.008);if(i%8===0){tone(110,4,'triangle',0,.07);tone(117,4,'sine',0,.05)}if(i%5===2)tone([330,311,262,247][i%4],1.6,'sine',0,.035);if(i%23===11)howl()},500)}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function nextPillar(){const l=G.pillars.at(-1),d=L[lv],k=Math.min(G.score,30)/30;G.pillars.push({x:l.x+l.w+rnd(d.g[0],d.g[1]*(.8+.2*k)),w:rnd(d.w[0],d.w[1]-k*(d.w[1]-d.w[0])*.5)})}
+function reset(){G={state:'idle',score:0,combo:0,tea:0,len:0,ang:0,hx:0,fall:0,cam:0,msg:'',mt:0,pillars:[{x:110,w:60}],i:0,t:0,br:[[-400,510]],wolf:.15,gr:1,pant:0};G.hx=158;G.wx=40;for(let n=0;n<8;n++)nextPillar()}
+reset();G.state='menu';
+const cur=()=>G.pillars[G.i],tgt=()=>G.pillars[G.i+1];
+function say(s){G.msg=s;G.mt=1.4}
+function press(){if(ac)ac.resume();if(G.state!=='idle')return;G.state='grow';G.len=0;G.tick=0}
+function release(){if(G.state!=='grow')return;G.state='drop';G.ang=0}
+$('w').addEventListener('pointerdown',e=>{if(e.target===c){e.preventDefault();press()}});
+addEventListener('pointerup',release);addEventListener('pointercancel',release);
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)press()}});
+addEventListener('keyup',e=>{if(e.code==='Space')release()});
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lv=+b.dataset.l;loadBest();document.querySelectorAll('[data-l]').forEach(o=>o.classList.toggle('on',o===b));audio();playMusic();reset();$('p').hidden=true;[392,494,587,784].forEach((f,i)=>tone(f,.18,'triangle',i*.11))});
+$('x').onclick=()=>{$('p').hidden=true;$('re').hidden=false};
+$('re').onclick=()=>{$('p').hidden=false;$('re').hidden=true};
+try{$('nm').value=localStorage.getItem('dps-name')||''}catch(e){}
+$('nm').oninput=()=>{try{localStorage.setItem('dps-name',$('nm').value)}catch(e){}};
+$('snd').onclick=()=>{muted=!muted;$('snd').textContent=muted?'🔇 বন্ধ':'🔊 শব্দ'};
+$('share').onclick=async()=>{const s=`${$('nm').value.trim()||'তোমাদের বন্ধু'}: ডাকপিয়নের সাঁকো (${L[lv].n}) খেলায় আমি ${bn(G.score)}টা চিঠি-পয়েন্ট তুলেছি। পারলে হারাও!`;try{await navigator.clipboard.writeText(s);$('share').textContent='কপি হয়েছে, গ্রুপে পেস্ট করুন'}catch(e){$('m').textContent=s}};
+function over(){G.state='over';const rec=G.score>best;if(rec){best=G.score;try{localStorage.setItem('dps-best-'+lv,best)}catch(e){}}
+$('t').textContent=rec?'নতুন রেকর্ড!':{knife:'মাঝির হাতে ধরা!',water:'মাছের পেটে!',wolf:'নেকড়ের শিকার!'}[G.end.ph];$('m').innerHTML=`${L[lv].n} লেভেল। আবার খেলতে লেভেল বেছে নিন।`;$('s1').textContent=bn(G.score);$('s2').textContent=bn(best);$('share').textContent='বন্ধুদের চ্যালেঞ্জ দিন';$('share').hidden=false;$('p').hidden=false}
+function update(dt){G.t+=dt;G.mt-=dt;const a=cur(),b=tgt(),end=a.x+a.w;
+if(G.state!=='ending'&&G.state!=='fall'&&G.state!=='over'){G.wx=Math.max(G.wx+[10,13,17][lv]*dt,G.hx-125);G.wolf=Math.max(0,Math.min(1,(125-(G.hx-G.wx))/85))}
+if(G.state==='idle'||G.state==='grow'){G.gr-=dt;if(G.gr<0){growl(.05+G.wolf*.12);G.gr=3.4-G.wolf*1.8}
+if(G.wolf>=1){if(G.tea){G.tea--;G.wolf=0;G.wx=G.hx-125;G.len=0;G.state='idle';say('গরম চা ছুড়ে নেকড়ে তাড়ালেন!');howl()}else{G.state='ending';G.end={ph:'wolf',x:-80,t:0};growl(.25);chomp(.5);chomp(.9);say('নেকড়ে ধরে ফেলল!')}return}}
+if(G.state==='walk'){G.pant-=dt;if(G.pant<0){noise(.07,220,.5,0,'lowpass');noise(.04,1800,.07,.01);if((G.step=(G.step||0)+1)%2){noise(.2,1300,.09,.05);noise(.18,750,.07,.28)}G.pant=.24}}
+if(G.state==='grow'){G.len=Math.min(G.len+L[lv].v*dt,460);G.tick-=dt;if(G.tick<0){tone(220+G.len,.06,'sine',0,.04);G.tick=.07}}
+else if(G.state==='drop'){G.ang+=dt*(1+G.ang*9);if(G.ang>=Math.PI/2){G.ang=Math.PI/2;const tip=end+G.len;G.ok=tip>=b.x&&tip<=b.x+b.w;tone(110,.18,'sine');
+if(G.ok){const perfect=Math.abs(tip-(b.x+b.w/2))<=5;if(perfect){G.combo++;G.score+=2;say(`একদম ঠিক! ×${bn(G.combo)}`);tone(880,.2);tone(1320,.3,'triangle',.08);if(G.combo%3===0){G.tea++;say('এক কাপ চা পেলেন!')}}else G.combo=0;G.score++}G.state='walk'}}
+else if(G.state==='walk'){const goal=G.ok?b.x+b.w-12:end+G.len;G.hx=Math.min(G.hx+140*dt,goal);if(G.hx>=goal){if(G.ok){G.state='scroll';G.br.push([end,G.len]);G.i++;nextPillar();tone(660,.12)}else{G.state=G.tea?'fall':'ending';if(!G.tea)G.end={ph:'fall',x:(clock*9)%500-60,t:0,got:Math.random()<.7};tone(300,.2,'sine');tone(150,.4,'sine',.18)}}}
+else if(G.state==='scroll'){const goal=cur().x-110;G.cam=Math.min(G.cam+400*dt,goal);if(G.cam>=goal){G.state='idle';G.len=0;G.ang=0}}
+else if(G.state==='ending'){const e=G.end,Z=L[lv].z,deck=(H-H*.68)*.45-8,X=(G.hx-G.cam)*Z,go=n=>{e.ph=n;e.t=0};e.t+=dt;
+if(e.ph==='fall'){const to=e.got?X:(X>180?X-120:X+120);e.x+=(to-e.x)*Math.min(1,dt*7);G.fall+=360*dt;G.ang=Math.min(G.ang+5*dt,Math.PI);
+if(G.fall*Z>=deck){if(e.got){e.x=X;go('knife');tone(100,.3);noise(.3,5000,.5,.5);tone(2200,.5,'triangle',.55,.12);noise(.25,200,1,1.3,'lowpass');tone(180,.5,'sawtooth',1.35,.1);say('মানুষখেকো মাঝি ধরে ফেলল!')}else{go('water');splash();chomp(.7);chomp(1.1);chomp(1.5);say('মাছের ঝাঁক ঘিরে ধরল!')}}}
+else if(e.t>(e.ph==='knife'?3.2:2.6))over()}
+else if(G.state==='fall'){G.fall+=500*dt;G.ang=Math.min(G.ang+5*dt,Math.PI);if(G.fall>H*.4/L[lv].z){if(G.tea){G.tea--;G.combo=0;G.fall=0;G.len=0;G.ang=0;G.hx=end-12;G.state='idle';say('চা খেয়ে আবার চাঙা!')}else over()}}}
+const mix=(a,b,k)=>`rgb(${a.map((v,i)=>v+(b[i]-v)*k|0)})`;
+function circle(px,py,r,col){x.fillStyle=col;x.beginPath();x.arc(px,py,r,0,7);x.fill()}
+function box(px,py,w,h,col){x.fillStyle=col;x.fillRect(px,py,w,h)}
+function shape(col,pts){x.fillStyle=col;x.beginPath();pts.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.fill()}
+function oval(px,py,a,b,col){x.fillStyle=col;x.beginPath();x.ellipse(px,py,a,b,0,0,7);x.fill()}
+function line(c,w,pts){x.strokeStyle=c;x.lineWidth=w;x.lineCap='round';x.beginPath();pts.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.stroke()}
+function man(wk){const K='#33190e',f=Math.sin(G.t*9)*3,run=wk!==0,ph=G.t*13,
+limb=(c,w,pts)=>{line(K,w+2.5,pts);line(c,w,pts)},
+blob=(px,py,a,b,c)=>{oval(px,py,a+1.3,b+1.3,K);oval(px,py,a,b,c)},
+leg=(o,c)=>{const q=ph+o,a=run?Math.sin(q)*.85:o?-.12:.12,bend=run?Math.max(0,Math.cos(q))*1.3:0,kx=Math.sin(a)*7,ky=-13+Math.cos(a)*7,fx=kx+Math.sin(a-bend)*7,fy=ky+Math.cos(a-bend)*6;limb(c,3,[[0,-13],[kx,ky],[fx,fy]]);blob(fx+1.5,fy,3.5,1.8,'#6b3a1e')},
+arm=(o,c)=>{const a=run?Math.sin(ph+o)*.9:.2,ex=Math.sin(a)*6,ey=-22+Math.cos(a)*6;limb(c,2.4,[[0,-22],[ex,ey],[ex+Math.sin(a+1.2)*5,ey+Math.cos(a+1.2)*5]])};
+x.save();x.scale(1.12,1.12);if(run)x.translate(0,-Math.abs(Math.cos(ph))*2);
+leg(Math.PI,'#b8754a');x.save();x.translate(0,-13);x.rotate(run?.18:0);x.translate(0,13);arm(0,'#b8754a');x.restore();leg(0,'#d9945f');if(run){x.translate(0,-13);x.rotate(.18);x.translate(0,13)}
+shape('#c3241a',[[-7,-39],[-21,-41+f],[-19,-33+f]]);
+blob(0,-18,7,9,'#f2b431');box(-7,-14,14,4,'#2f7a72');line(K,1.5,[[-5,-25],[5,-14]]);
+blob(-7,-14,5,4.5,'#9a5b2c');box(-10,-16,6,4,'#fff3d2');
+arm(Math.PI,'#d9945f');
+blob(1,-33,9,8.5,'#e9a873');
+blob(4,-34,2.2,2.8,'#fff');circle(4.8,-34,1.5,K);circle(5.3,-35,.6,'#fff');oval(6,-29.5,2,1.2,'rgba(220,80,60,.5)');line(K,1,[[4,-28],[7,-28.5]]);
+blob(0,-40.5,9.5,4,'#d62d1f');line('#ff7a5c',1.5,[[-5,-42],[5,-42.5]]);blob(-8,-39,2.8,2.8,'#d62d1f');x.restore()}
+function boatman(px,hand){const K='#0b0710';line(K,5,[[px-6,-5],[px-3,-18],[px,-24]]);line(K,5,[[px+6,-5],[px+4,-18],[px,-24]]);
+shape(K,[[px-12,-14],[px-7,-40],[px+3,-45],[px+10,-36],[px+12,-16],[px+6,-20],[px+2,-12],[px-4,-19]]);shape('#3a2440',[[px-7,-37],[px,-40],[px-3,-20],[px-9,-18]]);
+oval(px+2,-47,9,10,K);oval(px+4,-46,5.5,6.5,'#6f7d62');circle(px+4,-48,1.4,'#ff3020');circle(px+8,-48,1.4,'#ff3020');line('#eee',1,[[px+3,-43],[px+8,-43.5]]);
+line('#2a1830',5,[[px+3,-35],[px+9,-29],[hand[0],hand[1]]]);circle(hand[0],hand[1],2.8,'#6f7d62');
+line('#4a2a14',3,[hand,[hand[0]+4,hand[1]+2]]);shape('#e8f2f8',[[hand[0]+3,hand[1]-1],[hand[0]+18,hand[1]+7],[hand[0]+15,hand[1]+10],[hand[0]+3,hand[1]+4]])}
+function boat(){const g=x.createLinearGradient(0,-12,0,10);g.addColorStop(0,'#8a5530');g.addColorStop(1,'#2a150a');
+oval(0,9,52,4,'rgba(0,0,0,.35)');shape(g,[[-56,-17],[-42,-2],[-26,9],[28,9],[46,-1],[58,-18],[36,-7],[-34,-7]]);
+line('#c08a52',1.5,[[-56,-17],[-34,-7],[36,-7],[58,-18]]);line('#2a150a',1,[[-36,0],[39,0]]);line('#2a150a',1,[[-28,5],[32,5]]);
+line('#3a2416',2,[[52,-13],[52,-32]]);circle(52,-31,11,'rgba(255,170,60,.22)');box(49,-34,6,8,'#ffb53c');
+if(!(G.end&&G.end.ph==='knife'))boatman(-26,[-12,-27+Math.sin(clock*2)*2])}
+function wolf(){const c='#15121a',r=Math.sin(G.t*14)*4;for(const [a,d] of [[-16,r],[-9,-r],[9,r],[15,-r]])line(c,4,[[a,-12],[a+d,-1]]);
+oval(0,-17,21,10,c);shape(c,[[-18,-20],[-36,-30],[-20,-13]]);shape(c,[[12,-24],[22,-36],[24,-28],[30,-35],[32,-24],[44,-19],[28,-11],[14,-12]]);circle(28,-24,2,'#ffd21a');shape('#fff',[[34,-17],[36,-12],[38,-17]])}
+function draw(){const ph=(clock/90+.5)%1,sn=Math.sin(ph*6.283),night=Math.max(.75,Math.min(1,.5-sn*1.6)),dusk=Math.max(0,1-Math.abs(sn)*2.2)*.4,y=H*.68,Z=L[lv].z;
+const col=(d,n)=>mix(d,n,night);
+const g=x.createLinearGradient(0,0,0,y);g.addColorStop(0,col([112,170,180],[18,24,52]));g.addColorStop(1,mix([248,224,170],mix([240,140,85],[65,62,98],night).match(/\d+/g).map(Number),Math.max(dusk,night)));box(0,0,W,H,g);
+x.globalAlpha=night;for(let i=0;i<60;i++)box(i*97%W,i*53%(y*.7),i%3?1.5:2.5,i%3?1.5:2.5,'#fff3cf');x.globalAlpha=1;
+// সূর্য আর চাঁদ আকাশে ঘোরে
+const up=ph<.5,t=(ph%.5)*2,sx=30+t*300,sy=y-40-Math.sin(t*3.1416)*(y*.6);
+circle(sx,sy,44,up?'rgba(255,205,90,.22)':'rgba(220,230,255,.12)');circle(sx,sy,25,up?'#d9542b':'#e8e2c8');
+if(!up){circle(sx-8,sy-5,5,'#d8d2b8');circle(sx+7,sy+8,4,'#d8d2b8');circle(sx+9,sy-9,2.5,'#d8d2b8')}
+const cl=col([255,244,220],[70,76,110]);for(let i=0;i<4;i++){const px=(i*137+clock*(5+i))%480-60,py=140+i*47%130;oval(px,py,34,11,cl);oval(px-8,py-7,17,12,cl);oval(px+13,py-4,14,9,cl)}
+if(night<.5){x.strokeStyle='#4a3524';x.lineWidth=1.5;for(let i=0;i<4;i++){const px=(clock*22+i*24)%460-40,py=180+i%2*12,f=Math.sin(clock*8+i)*4;x.beginPath();x.moveTo(px-7,py-f);x.lineTo(px,py);x.lineTo(px+7,py-f);x.stroke()}}
+const hill=(c,h,sp,f)=>{const q=[[0,y]];for(let i=0;i<=W;i+=12){const u=(i+G.cam*sp)*f;q.push([i,y-h-Math.sin(u)*18-Math.sin(u*2.3)*8])}q.push([W,y]);shape(c,q)};
+hill(col([135,165,145],[40,48,80]),80,.08,.017);hill(col([108,142,92],[30,45,60]),40,.16,.025);
+// কুঁড়েঘর আর তালগাছ
+for(let i=-1;i<4;i++){const px=i*170-(G.cam*.3%170),wall=col([205,160,105],[75,58,62]),leaf=col([62,105,62],[18,35,42]),wood=col([100,68,42],[30,24,32]);
+box(px+22,y-30,46,30,wall);shape(col([166,90,48],[58,36,45]),[[px+12,y-28],[px+45,y-54],[px+78,y-28]]);box(px+40,y-18,10,18,wood);box(px+55,y-21,9,9,night>.4?'#ffd266':wood);
+shape(wood,[[px+112,y],[px+117,y-90],[px+121,y-90],[px+119,y]]);for(let k=0;k<7;k++){const an=3.14+k*.52,ex=px+119+Math.cos(an)*30,ey=y-90+Math.sin(an)*22+9;shape(leaf,[[px+119,y-94],[ex,ey],[px+119,y-86]])}
+oval(px+145,y,32,13,leaf)}
+for(let i=0;i<4;i++){const px=i*150+60-(G.cam*.45%150),c='#0e0b16',m=(a,b,d,e,w)=>line(c,w,[[px+a,y+b],[px+d,y+e]]);m(0,0,4,-95,9);m(2,-55,-28,-92,4);m(-14,-73,-34,-72,2);m(3,-70,30,-112,4);m(18,-92,38,-94,2);m(4,-95,-6,-130,3);
+if(Math.sin(clock*1.3+i*2)>0){circle(px+48,y-14,2,'#ff3b24');circle(px+57,y-14,2,'#ff3b24')}}
+// নদী, আলো আর নৌকা
+const r=x.createLinearGradient(0,y,0,H);r.addColorStop(0,col([105,160,160],[40,55,90]));r.addColorStop(1,col([45,90,105],[10,18,40]));box(0,y,W,H-y,r);
+for(let i=0;i<14;i++){const w=34-i*1.5+Math.sin(clock*3+i)*8;box(sx-w/2,y+8+i*11,w,3,up?'rgba(255,210,120,.5)':'rgba(240,240,215,.4)')}
+for(let i=0;i<18;i++)box((i*83+Math.sin(clock+i)*14+400)%400-20,y+14+i*29%(H-y),24,2,'rgba(250,240,210,.25)');
+if(!G.end){x.save();x.translate((clock*9)%500-60,y+(H-y)*.45+Math.sin(clock*2)*2);boat();x.restore()}
+for(let i=0;i<12;i++){x.globalAlpha=night*(.5+.5*Math.sin(clock*4+i*2));circle((i*71+Math.sin(clock+i)*20+360)%360,y-20-i*17%90,2,'#e8ff8a')}x.globalAlpha=1;
+x.save();x.translate(0,y);x.scale(Z,Z);x.translate(-G.cam,-y);
+G.pillars.forEach((p,n)=>{const h=(H-y)/Z,a=p.x,w=p.w,K='#3a1d12';
+box(a-1.5,y,w+3,h,K);const gr=x.createLinearGradient(a,0,a+w,0);gr.addColorStop(0,'#c9673f');gr.addColorStop(.35,'#b5532f');gr.addColorStop(1,'#6d2c1c');x.fillStyle=gr;x.fillRect(a,y,w,h);
+for(let r=0,q=y+18;q<y+h;r++,q+=11){box(a,q,w,1.3,'rgba(255,220,180,.4)');for(let k=r%2*9+8;k<w;k+=18)box(a+k,q,1.3,11,'rgba(255,220,180,.4)')}
+if(w>40){const m=a+w/2;oval(m,y+42,11,13,'#ead3a4');box(m-11,y+42,22,24,'#ead3a4');oval(m,y+43,7,9,K);box(m-7,y+43,14,20,K);box(m-14,y+66,28,4,'#ead3a4')}
+box(a-6,y-1,w+12,9,K);box(a-4.5,y,w+9,6,'#f1dcae');box(a-3,y+8,w+6,7,K);box(a-2,y+9,w+4,4,'#c9a874');
+for(let k=a+2;k<a+w-3;k+=8)oval(k+2,y+16,2.5,3.5,'#c9a874');
+for(let k=0;k<7;k++)oval(a+3+Math.sin(k*1.7+n)*3,y+8+k*7,3.2,2.2,k%2?'#4f8a3a':'#6fa648')});
+G.br.forEach(([a,n])=>{box(a-2,y-3,n+4,5,'#a8782f');box(a-2,y-3,n+4,1.5,'#e0b45c');for(let k=18;k<n;k+=24)box(a+k,y-4,3,7,'#3b2818')});
+if(G.state!=='scroll')box(tgt().x+tgt().w/2-5,y,10,6,'#d6341c');
+const end=(G.state==='scroll'?G.pillars[G.i-1]:cur());
+x.save();x.translate(end.x+end.w,y);x.rotate(G.ang>Math.PI/2&&G.state==='fall'?G.ang:G.state==='grow'?0:G.ang);box(-3,-G.len,5,G.len,'#a8782f');for(let k=20;k<G.len;k+=24)box(-4,-k,7,3,'#3b2818');x.restore();
+// ডাকপিয়ন
+if(G.state!=='menu'&&!G.end||G.end&&G.end.ph==='wolf'){const w=G.end&&G.end.ph==='wolf'?1+Math.min(G.end.t,.3):G.wolf;x.save();x.translate(w>1?G.hx-40+(w-1)*80:G.wx-8,y-(w>1?20:Math.abs(Math.sin(G.t*11))*5));x.scale(1.25,1.25);wolf();x.restore()}
+if(!G.end||G.end.ph==='fall'||G.end.ph==='wolf'){const walk=G.state==='walk'?Math.sin(G.t*16)*5:0;x.save();x.translate(G.hx,y+G.fall);man(walk);x.restore()}
+x.restore();
+if(G.end&&G.end.ph!=='wolf'){const e=G.end,by=y+(H-y)*.45+Math.sin(clock*3)*2,X=(G.hx-G.cam)*Z;
+const hit=e.ph==='knife'&&e.t>1.3;x.save();x.translate(e.x,by);boat();
+if(e.ph==='knife'){x.save();x.translate(14,-6);if(hit){x.translate(-4,-5);x.rotate(1.45)}x.scale(Z*1.1,Z*1.1);man(0);x.restore();
+const m=Math.min(1,e.t/.9),px=-26+m*16,t=e.t,hand=t<.9?[px+13,-30]:t<1.2?[px+9,-30-(t-.9)*70]:t<1.35?[px+9+(t-1.2)*80,-51+(t-1.2)*200]:[px+21,-21];
+boatman(px,hand)}
+x.restore();if(hit&&e.t<1.65)box(0,0,W,H,'rgba(200,0,0,.45)');
+if(e.ph==='water'){oval(X,by+4,26,5,'rgba(220,240,240,.6)');circle(X,by-6,7,'#e9a873');box(X-8,by-15,16,5,'#d62d1f');
+for(let i=0;i<4;i++){const d=i%2?1:-1,j=Math.abs(Math.sin(e.t*5+i))*26,fx=X+d*(22+i*7),fy=by+8-j;x.save();x.translate(fx,fy);x.scale(-d*1.35,1.35);x.rotate(-j/60);
+const g=x.createLinearGradient(0,-11,0,11);g.addColorStop(0,'#14303a');g.addColorStop(.5,'#5f8f8c');g.addColorStop(.75,'#d8d2b0');g.addColorStop(1,'#b5482c');
+shape('#1d424a',[[-12,0],[-26,-11],[-21,0],[-26,11]]);shape('#1d424a',[[-8,-8],[0,-19],[6,-9]]);oval(0,0,17,11,g);
+for(let q=-9;q<3;q+=5)for(let v=-4;v<6;v+=5){x.strokeStyle='rgba(220,255,240,.3)';x.lineWidth=1;x.beginPath();x.arc(q,v,3,-1.4,1.4);x.stroke()}
+const o=3+Math.abs(Math.sin(e.t*12+i))*5;shape('#3a0508',[[18,-o],[5,1],[18,o]]);for(let q=0;q<3;q++){shape('#fff',[[17-q*4,-o+q*2],[15-q*4,1-o/3],[14-q*4,-o+q*2+1]]);shape('#fff',[[17-q*4,o-q*2],[15-q*4,o/3],[14-q*4,o-q*2-1]])}
+shape('#2a5a60',[[-3,4],[-10,15],[4,8]]);circle(6,-5,3.2,'#ffd21a');circle(7,-5,1.4,'#100');oval(-2,-6,7,2,'rgba(255,255,255,.25)');x.restore()}}}
+// কুয়াশা, অন্ধকার, শেষের পর্দা
+for(let i=0;i<6;i++)oval((i*110+clock*12)%560-90,y+10+i%3*26,95,15,'rgba(170,185,200,.13)');
+if(G.end&&G.end.ph!=='fall')box(0,0,W,H,`rgba(15,0,0,${Math.max(0,Math.min(.8,G.end.t-(G.end.ph==='knife'?2.1:1.4)))})`);
+if(G.wolf>.5&&!G.end)box(0,0,W,H,`rgba(150,0,0,${(G.wolf-.5)*.35*(1+Math.sin(G.t*10))/2})`);
+x.fillStyle='rgba(8,6,18,.5)';x.beginPath();x.roundRect(W/2-100,36,200,92,16);x.fill();box(W/2-60,134,120,5,'rgba(255,255,255,.2)');box(W/2-60,134,120*G.wolf,5,'#ff4a32');x.fillStyle='#fff0c8';x.textAlign='center';x.font='56px Galada';x.fillText(bn(G.score),W/2,90);x.font='700 15px "Hind Siliguri"';x.fillText(`${($('nm').value||'').trim()||L[lv].n}   সেরা ${bn(best)}   চা ${bn(G.tea)}`,W/2,116);
+if(G.mt>0){x.font='26px Galada';x.fillText(G.msg,W/2,160)}
+// পুরনো ছবির দানা আর দাগ
+for(let i=0;i<45;i++)box(Math.random()*W,Math.random()*H,1.5,1.5,'rgba(60,35,15,.25)');if(Math.random()<.04)box(Math.random()*W,0,1,H,'rgba(255,240,200,.35)');
+const v=x.createRadialGradient(W/2,H/2,W*.4,W/2,H/2,H*.7);v.addColorStop(0,'transparent');v.addColorStop(1,'rgba(40,20,5,.35)');box(0,0,W,H,v)}
+let last=0;function loop(ts){const dt=Math.min((ts-last)/1000||0,.05);last=ts;clock+=dt;if(G.state!=='menu')update(dt);else G.t+=dt;draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
